@@ -214,6 +214,17 @@ class Settings private constructor(private val prefs: SharedPreferences) {
         get() = WeatherProvider.from(prefs.getString(WEATHER_PROVIDER, null))
         set(v) = prefs.edit().putString(WEATHER_PROVIDER, v.name).apply()
 
+    /** Weather is the average of [averageSources] instead of the one [weatherProvider]. */
+    var weatherAverage: Boolean
+        get() = prefs.getBoolean(WEATHER_AVERAGE, false)
+        set(v) = prefs.edit().putBoolean(WEATHER_AVERAGE, v).apply()
+
+    /** The providers averaged (stored as one comma-separated string, so the backup file carries it). */
+    var averageSources: List<WeatherProvider>
+        get() = (prefs.getString(AVERAGE_SOURCES, null) ?: "OPEN_METEO,MET_NO,DHMZ").split(',')
+            .mapNotNull { id -> WeatherProvider.entries.firstOrNull { it.name == id } }
+        set(v) = prefs.edit().putString(AVERAGE_SOURCES, WeatherProvider.entries.filter { it in v }.joinToString(",") { it.name }).apply()
+
     /** Temperature as an ongoing notification (status bar, lock screen). */
     var tempNotification: Boolean
         get() = prefs.getBoolean(TEMP_NOTIFICATION, false)
@@ -347,6 +358,8 @@ class Settings private constructor(private val prefs: SharedPreferences) {
         private const val LAST_TASK_LIST = "last_task_list"
         private const val CALENDAR_DAYS = "calendar_days"
         private const val WEATHER_EVERY_MIN = "weather_every_min"
+        private const val WEATHER_AVERAGE = "weather_average"
+        private const val AVERAGE_SOURCES = "average_sources"
         private const val WEATHER_MOVE_KM = "weather_move_km"
         private const val AQI_EUROPEAN = "aqi_european"
         private const val WARNINGS = "weather_warnings"

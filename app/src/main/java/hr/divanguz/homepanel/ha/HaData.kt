@@ -36,6 +36,10 @@ data class WeatherData(
     val hours: List<HourForecast> = emptyList(),
     /** When the current temperature was measured, if the provider says (DHMZ station readings). */
     val observedAt: Long? = null,
+    /** How many providers answered when this is their average (Settings → Weather); 0 for one provider. */
+    val averaged: Int = 0,
+    /** The providers chosen for the average when it was fetched, so a changed choice refetches. */
+    val sources: List<String> = emptyList(),
 )
 
 /**

@@ -35,6 +35,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Slider
@@ -64,6 +66,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
@@ -137,6 +140,12 @@ private object Hues {
 
 /** A row summary; [warn] tints it when the user should act. */
 private data class Summary(val text: String, val warn: Boolean = false)
+
+/** "6° cloudy · tomorrow 5°" for a provider's reading, or the average's. */
+private fun weatherLine(w: hr.divanguz.homepanel.ha.WeatherData): String {
+    val tomorrow = w.days.getOrNull(1)?.let { d -> " · " + trf("tomorrow %s", "${d.high?.roundToInt() ?: "–"}°") }.orEmpty()
+    return "${w.temperature?.roundToInt()?.let { "$it°" } ?: "–"} ${Conditions.label(w.condition).lowercase()}$tomorrow"
+}
 
 /**
  * Material 3's text styles track body text 0.5sp wide with a fixed 24sp line height, which made every
@@ -567,6 +576,9 @@ private fun WeatherPage(store: Settings, onChanged: () -> Unit) {
     var comparing by remember { mutableStateOf(false) }
     var where by remember { mutableStateOf<String?>(null) }
     var readings by remember { mutableStateOf<Map<WeatherProvider, Summary>>(emptyMap()) }
+    var answers by remember { mutableStateOf<Map<WeatherProvider, hr.divanguz.homepanel.ha.WeatherData>>(emptyMap()) }
+    var average by remember { mutableStateOf(store.weatherAverage) }
+    var chosen by remember { mutableStateOf(store.averageSources.toSet()) }
 
     fun compare() {
         comparing = true
@@ -576,12 +588,11 @@ private fun WeatherPage(store: Settings, onChanged: () -> Unit) {
                 val client = if (s.isConfigured) HaClient(s) else null
                 val at = client?.let { HaRepository.comparePlace(it, s) }
                     ?: return@withContext tr("Needs Home Assistant for your location") to emptyMap()
-                val rows = HaRepository.compare(app, client, s, at.first, at.second).associate { (p, r) ->
+                val results = HaRepository.compare(app, client, s, at.first, at.second)
+                answers = results.mapNotNull { (p, r) -> r.getOrNull()?.let { p to it } }.toMap()
+                val rows = results.associate { (p, r) ->
                     p to r.fold(
-                        { w ->
-                            val tomorrow = w.days.getOrNull(1)?.let { d -> " · tomorrow ${d.high?.roundToInt() ?: "–"}°" }.orEmpty()
-                            Summary("${w.temperature?.roundToInt()?.let { "$it°" } ?: "–"} ${Conditions.label(w.condition).lowercase()}$tomorrow")
-                        },
+                        { w -> Summary(weatherLine(w)) },
                         { e -> Summary(if (p == WeatherProvider.DHMZ) tr("Only available in Croatia") else (e.message ?: tr("Unavailable")), warn = true) },
                     )
                 }
@@ -597,6 +608,23 @@ private fun WeatherPage(store: Settings, onChanged: () -> Unit) {
 
     PhoneLocationSection(store, onChanged = { onChanged(); compare() })
     Spacer(Modifier.height(16.dp))
+    SectionLabel(tr("Mode"))
+    Row(
+        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Group).padding(4.dp),
+    ) {
+        listOf(false to tr("One source"), true to tr("Average of the chosen")).forEach { (avg, label) ->
+            Text(
+                label, fontSize = 15.sp, textAlign = TextAlign.Center,
+                color = if (average == avg) Ink else Ink2,
+                fontWeight = if (average == avg) FontWeight.Medium else FontWeight.Normal,
+                modifier = Modifier.weight(1f).clip(RoundedCornerShape(20.dp))
+                    .background(if (average == avg) Color(0xFF2A2E37) else Color.Transparent)
+                    .clickable { if (average != avg) { average = avg; store.weatherAverage = avg; onChanged() } }
+                    .padding(vertical = 10.dp),
+            )
+        }
+    }
+    Spacer(Modifier.height(16.dp))
     SectionLabel(where ?: tr("Source"))
     Grouped {
         WeatherProvider.entries.forEachIndexed { i, p ->
@@ -604,8 +632,13 @@ private fun WeatherPage(store: Settings, onChanged: () -> Unit) {
                 modifier = Modifier
                     .fillMaxWidth()
                     .clickable {
-                        provider = p
-                        store.weatherProvider = p
+                        if (average) {
+                            chosen = if (p in chosen) chosen - p else chosen + p
+                            store.averageSources = chosen.toList()
+                        } else {
+                            provider = p
+                            store.weatherProvider = p
+                        }
                         onChanged()
                     }
                     .padding(start = 18.dp, end = 10.dp, top = 12.dp, bottom = 12.dp),
@@ -620,13 +653,34 @@ private fun WeatherPage(store: Settings, onChanged: () -> Unit) {
                         color = if (r?.warn == true) Ink3 else Ink2,
                     )
                 }
-                RadioButton(
+                if (average) Checkbox(
+                    checked = p in chosen, onCheckedChange = null,
+                    colors = CheckboxDefaults.colors(checkedColor = Accent, uncheckedColor = Ink3, checkmarkColor = Color(0xFF0E1015)),
+                ) else RadioButton(
                     selected = provider == p, onClick = null,
                     colors = RadioButtonDefaults.colors(selectedColor = Accent, unselectedColor = Ink3),
                 )
             }
             if (i < WeatherProvider.entries.lastIndex) Divider()
         }
+    }
+    if (average) {
+        // What goes on the widget: the chosen providers that answered, averaged.
+        val members = WeatherProvider.entries.filter { it in chosen }.mapNotNull { answers[it] }
+        Spacer(Modifier.height(16.dp))
+        SectionLabel(tr("Result"))
+        Grouped {
+            Column(modifier = Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, top = 12.dp, bottom = 12.dp)) {
+                T(if (chosen.isEmpty()) tr("Choose at least one source") else trf("Average of %s sources", members.size.toString()), 17, Ink, FontWeight.Medium)
+                if (members.isNotEmpty()) Text(weatherLine(hr.divanguz.homepanel.weather.Average.combine(members)), fontSize = 14.sp, color = Ink2)
+                else if (comparing) Text("…", fontSize = 14.sp, color = Ink2)
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        Text(
+            tr("The current temperature is DHMZ's measurement when DHMZ is chosen, otherwise the average. Hours and days are the average of the chosen sources; the icon is what most of them say. A source that doesn't answer is left out. Home Assistant usually forecasts with MET Norway, so choosing both counts it twice."),
+            fontSize = 13.sp, color = Ink3, modifier = Modifier.padding(horizontal = 10.dp),
+        )
     }
     Spacer(Modifier.height(12.dp))
     Text(

@@ -5,6 +5,7 @@ import android.location.Geocoder
 import android.location.Location
 import android.util.Log
 import hr.divanguz.homepanel.settings.HaSettings
+import hr.divanguz.homepanel.weather.Average
 import hr.divanguz.homepanel.weather.OpenMeteo
 import hr.divanguz.homepanel.weather.WeatherProvider
 import hr.divanguz.homepanel.settings.Settings
@@ -110,12 +111,21 @@ object HaRepository {
         val phone = runCatching { HaFetch.coordinates(client, s.phoneEntity) }.getOrNull()
         val moved = phone != null && old.weather?.lat != null && old.weather.lon != null &&
             distance(phone, old.weather.lat to old.weather.lon) > movedMeters
+        val average = prefs.weatherAverage && prefs.averageSources.isNotEmpty()
+        val chosen = prefs.averageSources.map { it.name }
         val due = force || old.weather == null || now - old.weatherAt >= everyMs || moved ||
-            old.weather.source != provider.label
+            old.weather.source != (if (average) Average.SOURCE else provider.label) ||
+            (average && old.weather.sources != chosen)
         if (!due) return Result.success(old.weather!!)
 
         val home = runCatching { HaFetch.home(client) }.getOrNull()
         val here = phone ?: home
+        if (average && here != null) {
+            averaged(context, client, s, prefs.averageSources, here)?.let { w ->
+                return Result.success(w.copy(place = placeName(context, here), sources = chosen))
+            }
+            Log.w("HomePanel", "No weather source answered for the average, falling back")
+        }
         if (provider != WeatherProvider.HOME_ASSISTANT && here != null) {
             val chosen = runCatching { provider.fetch(context, here.first, here.second) }
             val result = chosen.recoverCatching {
@@ -127,6 +137,31 @@ object HaRepository {
         // HA's weather entity forecasts for HA home, so name that place.
         return runCatching {
             HaFetch.weather(client, s).copy(place = home?.let { placeName(context, it) }, source = WeatherProvider.HOME_ASSISTANT.label)
+        }
+    }
+
+    /**
+     * The chosen providers fetched at the same time (one radio wake-up), with the AQI once, then
+     * averaged; providers that fail are left out. Null when none answered.
+     */
+    private fun averaged(context: Context, client: HaClient, s: HaSettings, chosen: List<WeatherProvider>, at: Pair<Double, Double>): WeatherData? {
+        val pool = java.util.concurrent.Executors.newFixedThreadPool(chosen.size + 1)
+        try {
+            val eu = Settings.get(context).aqiEuropean
+            val aqi = pool.submit<String?> { OpenMeteo.aqi(at.first, at.second, eu) }
+            val parts = chosen.map { p ->
+                pool.submit<WeatherData?> {
+                    runCatching {
+                        if (p == WeatherProvider.HOME_ASSISTANT) HaFetch.weather(client, s)
+                        else p.fetch(context, at.first, at.second, forAverage = true)
+                    }.onFailure { Log.w("HomePanel", "Average: ${p.label} failed (${it.message})") }.getOrNull()
+                }
+            }
+            val members = parts.mapNotNull { runCatching { it.get(60, java.util.concurrent.TimeUnit.SECONDS) }.getOrNull() }
+            if (members.isEmpty()) return null
+            return Average.combine(members).copy(aqi = runCatching { aqi.get(30, java.util.concurrent.TimeUnit.SECONDS) }.getOrNull(), aqiEuropean = eu)
+        } finally {
+            pool.shutdownNow()
         }
     }
 

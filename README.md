@@ -12,7 +12,7 @@ uses the phone's system font, so it follows your font setting (on Samsung, the O
 - **Weather** where you are: current conditions, air quality, rain starting or stopping in the next
   hours, and a three-day forecast. Choose the source: Open-Meteo (best match, DWD ICON, ECMWF,
   Météo-France), MET Norway (yr.no), DHMZ (Croatia, with official warnings) or your Home Assistant
-  weather entity. Settings can compare them side by side.
+  weather entity, or average any of them. Settings can compare them side by side.
 - **Calendar**: events from every calendar on the phone for the next 7, 14 or 30 days, with their
   colours. Tap an event to open it, or the plus to add one.
 - **Car** (via Home Assistant): where it's parked on a small map, its picture, range and whether
@@ -56,7 +56,7 @@ Everything personal is entered in the app; nothing is built in.
 - Tokens and the Claude session are stored encrypted on the phone and never leave it except to the
   service they belong to.
 - Plain `http://` is only used for local network addresses; everything else is HTTPS.
-- Your location goes to the weather source you chose (and to Open-Meteo for air quality and rain);
+- Your location goes to the weather sources you chose (and to Open-Meteo for air quality and rain);
   the car's location goes to OpenFreeMap tiles for the map. Nothing is collected by this app.
 - Claude usage comes from the same unofficial endpoint claude.ai's own usage page uses. It can stop
   working at any time; the widget then keeps the last numbers.

@@ -20,11 +20,11 @@ import kotlin.math.abs
 object MetNo {
     private val json = Json { ignoreUnknownKeys = true }
 
-    fun fetch(lat: Double, lon: Double, european: Boolean = false, zone: ZoneId = ZoneId.systemDefault()): WeatherData {
+    fun fetch(lat: Double, lon: Double, european: Boolean = false, zone: ZoneId = ZoneId.systemDefault(), withAqi: Boolean = true): WeatherData {
         val root = json.parseToJsonElement(
             WeatherHttp.get("https://api.met.no/weatherapi/locationforecast/2.0/compact?lat=%.4f&lon=%.4f".format(Locale.US, lat, lon)),
         ) as? JsonObject ?: throw IOException("MET Norway: bad JSON")
-        return parse(root, lat, lon, european, zone, OpenMeteo.aqi(lat, lon, european))
+        return parse(root, lat, lon, european, zone, if (withAqi) OpenMeteo.aqi(lat, lon, european) else null)
     }
 
     /** The Locationforecast response → WeatherData; separate from the network call so it can be tested. */

@@ -144,7 +144,7 @@ fun panelState(
             aqiValue = w.aqi?.toDoubleOrNull()?.roundToInt(),
             aqiEuropean = w.aqiEuropean,
             warning = w.warning,
-            source = w.source,
+            source = if (w.averaged > 0) texts.average(w.averaged) else w.source,
             // The rain line follows the hours on screen: the chosen provider's own when it has them
             // (otherwise "Rain from 12:45" from Open-Meteo could sit above a dry 13h from DHMZ).
             // With the next-hour bars on screen the line comes from the same 15-minute data, so the two agree.

@@ -20,18 +20,22 @@ enum class WeatherProvider(val label: String, val note: String) {
     ;
 
     /** Weather for the given coordinates. HOME_ASSISTANT is handled by the caller (it needs HA). */
-    fun fetch(context: Context, lat: Double, lon: Double): WeatherData {
+    /**
+     * [forAverage]: one of several providers being averaged, so the AQI is left out (fetched once by the
+     * caller) and the Open-Meteo models bring their own hours.
+     */
+    fun fetch(context: Context, lat: Double, lon: Double, forAverage: Boolean = false): WeatherData {
         val eu = Settings.get(context).aqiEuropean
-        return fetchFor(context, lat, lon, eu)
+        return fetchFor(context, lat, lon, eu, forAverage)
     }
 
-    private fun fetchFor(context: Context, lat: Double, lon: Double, eu: Boolean): WeatherData = when (this) {
-        OPEN_METEO -> OpenMeteo.fetch(lat, lon, european = eu)
-        ICON -> OpenMeteo.fetch(lat, lon, model = "icon_seamless", european = eu)
-        ECMWF -> OpenMeteo.fetch(lat, lon, model = "ecmwf_ifs025", european = eu)
-        METEO_FRANCE -> OpenMeteo.fetch(lat, lon, model = "meteofrance_seamless", european = eu)
-        MET_NO -> MetNo.fetch(lat, lon, european = eu)
-        DHMZ -> Dhmz.fetch(context, lat, lon)
+    private fun fetchFor(context: Context, lat: Double, lon: Double, eu: Boolean, avg: Boolean): WeatherData = when (this) {
+        OPEN_METEO -> OpenMeteo.fetch(lat, lon, european = eu, forAverage = avg)
+        ICON -> OpenMeteo.fetch(lat, lon, model = "icon_seamless", european = eu, forAverage = avg)
+        ECMWF -> OpenMeteo.fetch(lat, lon, model = "ecmwf_ifs025", european = eu, forAverage = avg)
+        METEO_FRANCE -> OpenMeteo.fetch(lat, lon, model = "meteofrance_seamless", european = eu, forAverage = avg)
+        MET_NO -> MetNo.fetch(lat, lon, european = eu, withAqi = !avg)
+        DHMZ -> Dhmz.fetch(context, lat, lon, withAqi = !avg)
         HOME_ASSISTANT -> throw IOException("Home Assistant weather is fetched through HA")
     }.copy(source = label)
 

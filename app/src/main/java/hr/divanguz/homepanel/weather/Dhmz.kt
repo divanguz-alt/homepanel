@@ -37,7 +37,7 @@ object Dhmz {
         val chance: Int? = null, val night: Boolean = false,
     )
 
-    fun fetch(context: Context, lat: Double, lon: Double): WeatherData {
+    fun fetch(context: Context, lat: Double, lon: Double, withAqi: Boolean = true): WeatherData {
         val xmlCurrent = WeatherHttp.get(CURRENT_URL)
         val stations = stations(xmlCurrent)
             .map { it to distanceKm(lat, lon, it.lat, it.lon) }
@@ -57,7 +57,7 @@ object Dhmz {
             temperature = nearest.temp,
             tomorrowCondition = tomorrow?.condition,
             tomorrowHigh = tomorrow?.high,
-            aqi = OpenMeteo.aqi(lat, lon, Settings.get(context).aqiEuropean),
+            aqi = if (withAqi) OpenMeteo.aqi(lat, lon, Settings.get(context).aqiEuropean) else null,
             aqiEuropean = Settings.get(context).aqiEuropean,
             warning = if (Settings.get(context).warnings) runCatching { DhmzWarnings.forPlace(context, lat, lon) }.getOrNull() else null,
             days = days,

@@ -21,14 +21,22 @@ object OpenMeteo {
     private val json = Json { ignoreUnknownKeys = true }
 
     /** [model] picks one weather model (e.g. "icon_seamless"); null lets Open-Meteo choose the best. */
-    fun fetch(lat: Double, lon: Double, model: String? = null, european: Boolean = false): WeatherData {
+    fun fetch(lat: Double, lon: Double, model: String? = null, european: Boolean = false, forAverage: Boolean = false): WeatherData {
         val forecast = get(
             "https://api.open-meteo.com/v1/forecast?latitude=%.4f&longitude=%.4f".format(Locale.US, lat, lon) +
                 "&current=temperature_2m,weather_code,is_day" +
                 "&daily=weather_code,temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=5" +
                 model?.let { "&models=$it" }.orEmpty(),
         )
-        return parseForecast(forecast, lat, lon, european, aqi(lat, lon, european))
+        val w = parseForecast(forecast, lat, lon, european, if (forAverage) null else aqi(lat, lon, european))
+        if (!forAverage) return w
+        // Averaged with providers that have hours, so this model brings its own (a small second request).
+        val hourly = get(
+            "https://api.open-meteo.com/v1/forecast?latitude=%.4f&longitude=%.4f".format(Locale.US, lat, lon) +
+                "&hourly=temperature_2m,precipitation_probability,weather_code,is_day&forecast_hours=26&timeformat=unixtime" +
+                model?.let { "&models=$it" }.orEmpty(),
+        )
+        return w.copy(hours = parseHours(hourly, System.currentTimeMillis()))
     }
 
     /** The forecast response → WeatherData; separate from the network call so it can be tested. */
