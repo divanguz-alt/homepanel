@@ -175,6 +175,8 @@ internal object SettingsLanguage {
         "Search" to "Traži",
         "Clear" to "Očisti",
         "Tapping the car opens" to "Dodir na auto otvara",
+        "Tapping the weather opens" to "Dodir na prognozu otvara",
+        "%s (default)" to "%s (zadano)",
         "Parked since" to "Parkiran od",
         "Tasks" to "Zadaci",
         "Loading…" to "Učitavam…",

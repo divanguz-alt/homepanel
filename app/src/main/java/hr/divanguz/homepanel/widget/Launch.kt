@@ -43,6 +43,12 @@ fun homeAssistantIntent(context: Context): Intent? =
             .firstOrNull { it.activityInfo.packageName.startsWith("io.homeassistant") }
             ?.let { launchIntent(context, it.activityInfo.packageName) }
 
+/** The weather app picked in settings, else Samsung Weather (also when the picked one is gone). */
+fun weatherIntent(context: Context): Intent? =
+    hr.divanguz.homepanel.settings.Settings.get(context).weatherApp.takeIf { it.isNotBlank() }
+        ?.let { launchIntent(context, it) }
+        ?: launchIntent(context, Packages.WEATHER)
+
 /** The app's own settings screen, for "tap to set up" states. */
 fun settingsIntent(context: Context): Intent =
     Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)

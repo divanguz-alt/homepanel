@@ -99,6 +99,11 @@ class Settings private constructor(private val prefs: SharedPreferences) {
         get() = prefs.getString(CAR_APP, null).orEmpty()
         set(v) = prefs.edit().putString(CAR_APP, v).apply()
 
+    /** App opened by tapping the weather (package name); blank opens Samsung Weather. */
+    var weatherApp: String
+        get() = prefs.getString(WEATHER_APP, null).orEmpty()
+        set(v) = prefs.edit().putString(WEATHER_APP, v).apply()
+
     /** Car zone split in two tap areas: the map half opens [carApp], the text half [carApp2]. */
     var carSplitTap: Boolean
         get() = prefs.getBoolean(CAR_SPLIT_TAP, false)
@@ -351,6 +356,7 @@ class Settings private constructor(private val prefs: SharedPreferences) {
         private const val CAR_NAME = "car_name"
         private const val CAR_APP = "car_app"
         private const val CAR_APP_2 = "car_app_2"
+        private const val WEATHER_APP = "weather_app"
         private const val CAR_SPLIT_TAP = "car_split_tap"
         private const val CAR_SINCE = "car_since"
         private const val TASK_LISTS = "task_lists"

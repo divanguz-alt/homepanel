@@ -221,7 +221,7 @@ private fun Panel(state: PanelState, calendar: CalendarSnapshot?) {
 @Composable
 private fun WeatherZone(state: PanelState, context: Context) {
     val weather = state.weather
-    val tap = if (state.haConfigured) launchIntent(context, Packages.WEATHER) else settingsIntent(context)
+    val tap = if (state.haConfigured) weatherIntent(context) else settingsIntent(context)
     val main = if (weather?.stale == true) Palette.ink3P else Palette.inkP
     val second = if (weather?.stale == true) Palette.ink3P else Palette.ink2P
     // Three forecast days need room beside the temperature; narrower widgets show fewer.

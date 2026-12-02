@@ -100,7 +100,7 @@ class WeatherWidget : ZoneWidget() {
         val size = LocalSize.current
         val main = if (w?.stale == true) Palette.ink3P else Palette.inkP
         val second = if (w?.stale == true) Palette.ink3P else Palette.ink2P
-        val tap = if (state.haConfigured) launchIntent(context, Packages.WEATHER) else settingsIntent(context)
+        val tap = if (state.haConfigured) weatherIntent(context) else settingsIntent(context)
         Column(modifier = GlanceModifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 14.dp).opens(tap)) {
             Label(state.place ?: state.date, 14.sp, Palette.ink3P)
             Spacer(GlanceModifier.defaultWeight())

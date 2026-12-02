@@ -21,6 +21,7 @@ import hr.divanguz.homepanel.settings.Settings
 import hr.divanguz.homepanel.widget.Packages
 import hr.divanguz.homepanel.widget.Texts
 import hr.divanguz.homepanel.widget.launchIntent
+import hr.divanguz.homepanel.widget.weatherIntent
 import kotlin.math.roundToInt
 
 /**
@@ -87,7 +88,7 @@ object Alerts {
             .setSmallIcon(Icon.createWithBitmap(numberIcon(context, degrees)))
             .setContentTitle("$degrees · ${texts.condition(w.condition)}")
             .setContentText(listOfNotNull(w.place, tomorrow).joinToString(" · "))
-            .setContentIntent(open(context, launchIntent(context, Packages.WEATHER), ID_WEATHER))
+            .setContentIntent(open(context, weatherIntent(context), ID_WEATHER))
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setShowWhen(false)

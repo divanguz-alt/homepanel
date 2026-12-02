@@ -725,6 +725,9 @@ private fun WeatherPage(store: Settings, onChanged: () -> Unit) {
         }
     }
     NextHoursSection(store, onChanged)
+    Spacer(Modifier.height(16.dp))
+    SectionLabel(tr("Tapping the weather opens"))
+    CarAppChooser(store.weatherApp, { store.weatherApp = it; onChanged() }, defaultName = "Samsung Weather")
 }
 
 /** How the next hours show on the widget, and how far apart the three hours are. */
@@ -1011,7 +1014,7 @@ private fun EntityChooser(
 
 /** Which installed app a car tap opens; Home Assistant when none is chosen. */
 @Composable
-private fun CarAppChooser(current: String, onPick: (String) -> Unit) {
+private fun CarAppChooser(current: String, onPick: (String) -> Unit, defaultName: String = "Home Assistant") {
     val context = LocalContext.current
     val pm = context.packageManager
     var chosen by remember { mutableStateOf(current) }
@@ -1028,7 +1031,7 @@ private fun CarAppChooser(current: String, onPick: (String) -> Unit) {
 
     Grouped {
         Item(
-            if (chosen.isBlank()) "Home Assistant" else label(chosen),
+            if (chosen.isBlank()) defaultName else label(chosen),
             Summary(if (open) tr("Pick an app below") else tr("Tap to change")),
             onClick = { open = !open },
             last = !open,
@@ -1037,7 +1040,7 @@ private fun CarAppChooser(current: String, onPick: (String) -> Unit) {
             Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
                 Field(tr("Search apps"), query) { query = it }
             }
-            Item(tr("Home Assistant (default)"), null, onClick = {
+            Item(if (defaultName == "Home Assistant") tr("Home Assistant (default)") else trf("%s (default)", defaultName), null, onClick = {
                 chosen = ""; open = false; onPick("")
             })
             apps.filter { query.isBlank() || it.first.contains(query, true) }.take(40).forEachIndexed { i, (name, pkg) ->
