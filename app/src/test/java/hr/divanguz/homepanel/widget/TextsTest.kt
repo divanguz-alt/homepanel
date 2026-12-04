@@ -17,7 +17,10 @@ class TextsTest {
         val hr = Texts.HR
         assertEquals("Upozorenje: vjetar", hr.warning(hr.warningType("Wind"), false))
         assertEquals("Sutra: magla", hr.warning(hr.warningType("Fog"), true))
-        assertEquals("Kiša od 14:20", hr.rainFrom("14:20"))
+        assertEquals("Kiša od 14:20", hr.rainFrom(Precip.RAIN, "14:20"))
+        assertEquals("Snijeg od 00:00", hr.rainFrom(Precip.SNOW, "00:00"))
+        assertEquals("Ledena kiša do 03:00", hr.rainUntil(Precip.FREEZING, "03:00"))
+        assertEquals("Sleet for the next hours", Texts.EN.rainHours(Precip.SLEET))
         assertEquals("Wind warning", Texts.EN.warning(Texts.EN.warningType("Wind"), false))
     }
 }

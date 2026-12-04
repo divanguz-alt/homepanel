@@ -24,7 +24,7 @@ object OpenMeteo {
     fun fetch(lat: Double, lon: Double, model: String? = null, european: Boolean = false, forAverage: Boolean = false): WeatherData {
         val forecast = get(
             "https://api.open-meteo.com/v1/forecast?latitude=%.4f&longitude=%.4f".format(Locale.US, lat, lon) +
-                "&current=temperature_2m,weather_code,is_day" +
+                "&current=temperature_2m,weather_code,is_day,precipitation" +
                 "&daily=weather_code,temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=5" +
                 model?.let { "&models=$it" }.orEmpty(),
         )
@@ -33,7 +33,7 @@ object OpenMeteo {
         // Averaged with providers that have hours, so this model brings its own (a small second request).
         val hourly = get(
             "https://api.open-meteo.com/v1/forecast?latitude=%.4f&longitude=%.4f".format(Locale.US, lat, lon) +
-                "&hourly=temperature_2m,precipitation_probability,weather_code,is_day&forecast_hours=26&timeformat=unixtime" +
+                "&hourly=temperature_2m,precipitation_probability,precipitation,weather_code,is_day&forecast_hours=26&timeformat=unixtime" +
                 model?.let { "&models=$it" }.orEmpty(),
         )
         return w.copy(hours = parseHours(hourly, System.currentTimeMillis()))
@@ -43,7 +43,7 @@ object OpenMeteo {
     internal fun parseForecast(forecast: JsonObject, lat: Double, lon: Double, european: Boolean, aqi: String?): WeatherData {
         val current = forecast["current"] as? JsonObject ?: throw IOException("Open-Meteo: no current weather")
         val isDay = current.num("is_day")?.toInt() != 0
-        val condition = condition(current.num("weather_code")?.toInt(), isDay)
+        val condition = measured(current.num("weather_code")?.toInt(), current.num("precipitation"), isDay)
 
         val daily = forecast["daily"] as? JsonObject
         val dates = daily.list("time").map { (it as? JsonPrimitive)?.contentOrNull }
@@ -83,7 +83,7 @@ object OpenMeteo {
         val root = get(
             "https://api.open-meteo.com/v1/forecast?latitude=%.4f&longitude=%.4f".format(Locale.US, lat, lon) +
                 "&minutely_15=precipitation&past_minutely_15=1&forecast_minutely_15=12&timeformat=unixtime" +
-                "&hourly=temperature_2m,precipitation_probability,weather_code,is_day&forecast_hours=26",
+                "&hourly=temperature_2m,precipitation_probability,precipitation,weather_code,is_day&forecast_hours=26",
         )
         return parseNowcast(root, now)
     }
@@ -98,6 +98,7 @@ object OpenMeteo {
         val temps = h.list("temperature_2m")
         val chances = h.list("precipitation_probability")
         val codes = h.list("weather_code")
+        val amounts = h.list("precipitation")
         val days = h.list("is_day")
         return times.mapIndexedNotNull { i, t ->
             if (t <= now) return@mapIndexedNotNull null
@@ -105,7 +106,11 @@ object OpenMeteo {
                 time = t,
                 temperature = (temps.getOrNull(i) as? JsonPrimitive)?.doubleOrNull,
                 rainChance = (chances.getOrNull(i) as? JsonPrimitive)?.intOrNull,
-                condition = condition((codes.getOrNull(i) as? JsonPrimitive)?.intOrNull, (days.getOrNull(i) as? JsonPrimitive)?.intOrNull != 0),
+                condition = measured(
+                    (codes.getOrNull(i) as? JsonPrimitive)?.intOrNull,
+                    (amounts.getOrNull(i) as? JsonPrimitive)?.doubleOrNull,
+                    (days.getOrNull(i) as? JsonPrimitive)?.intOrNull != 0,
+                ),
             )
         }.take(HOURS_KEPT)
     }
@@ -137,6 +142,19 @@ object OpenMeteo {
             .format(Locale.US, lat, lon))
         (air["current"] as? JsonObject)?.num(index)?.roundToInt()?.toString()
     }.getOrNull()
+
+    /**
+     * The condition, but a wet code whose amount is under 0.1 mm is not shown as rain or snow: ICON reports
+     * "snow grains" (77) in freezing fog with 0.0 mm, ECMWF "drizzle" at 0.03 mm. Snow grains become fog,
+     * other wet codes cloudy. Without an amount the code is taken as it is.
+     */
+    internal fun measured(code: Int?, mm: Double?, isDay: Boolean): String {
+        val c = condition(code, isDay)
+        if (mm == null || mm >= WET_MM || c !in WET_CONDITIONS) return c
+        return if (code == 77) "fog" else "cloudy"
+    }
+
+    private val WET_CONDITIONS = setOf("rainy", "pouring", "snowy-rainy", "snowy", "lightning-rainy")
 
     /** WMO weather code → the Home Assistant condition names the widget already understands. */
     fun condition(code: Int?, isDay: Boolean): String = when (code) {

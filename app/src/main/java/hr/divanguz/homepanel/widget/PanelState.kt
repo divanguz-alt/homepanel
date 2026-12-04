@@ -149,7 +149,7 @@ fun panelState(
             // (otherwise "Rain from 12:45" from Open-Meteo could sit above a dry 13h from DHMZ).
             // With the next-hour bars on screen the line comes from the same 15-minute data, so the two agree.
             rain = if (w.hours.isNotEmpty() && bars == null) hourlyRainText(w.hours, nowMillis, zone, texts)
-                else ha.rain?.let { rainText(it, nowMillis, zone, texts) },
+                else ha.rain?.let { rainText(it, nowMillis, zone, texts, w.temperature) },
             rainBars = bars,
             // Prefer the stored day list so the line stays right after midnight; older caches lack it.
             tomorrow = (tomorrow?.condition ?: w.tomorrowCondition.takeIf { w.days.isEmpty() })?.let { c ->
@@ -222,16 +222,19 @@ internal fun sinceText(at: Long, today: LocalDate, zone: ZoneId, texts: Texts): 
 }
 
 /** Rain line for the current moment; absolute times so it stays right between refreshes. */
-private fun rainText(r: hr.divanguz.homepanel.ha.RainNowcast, now: Long, zone: ZoneId, texts: Texts): String? {
+private fun rainText(r: hr.divanguz.homepanel.ha.RainNowcast, now: Long, zone: ZoneId, texts: Texts, tempNow: Double?): String? {
     val start = r.startsAt ?: return null
+    // The 15-minute data has amounts only; the hour it starts in says what falls.
+    val h = r.hours.lastOrNull { it.time <= start } ?: r.hours.firstOrNull()
+    val kind = precipOf(h?.condition, h?.temperature ?: tempNow)
     if (now - r.fetchedAt > 3 * 3_600_000L) return null
     val fmt = DateTimeFormatter.ofPattern("HH:mm", texts.locale)
     fun at(t: Long) = Instant.ofEpochMilli(t).atZone(zone).format(fmt)
     val end = r.endsAt
     return when {
-        now < start -> texts.rainFrom(at(start))
-        end != null && now < end -> texts.rainUntil(at(end))
-        end == null -> texts.rainHours
+        now < start -> texts.rainFrom(kind, at(start))
+        end != null && now < end -> texts.rainUntil(kind, at(end))
+        end == null -> texts.rainHours(kind)
         else -> null
     }
 }
@@ -248,22 +251,38 @@ internal fun rainBars(r: hr.divanguz.homepanel.ha.RainNowcast, now: Long): List<
     return next.map { (_, mm) -> if (mm <= 0.1) 0f else kotlin.math.sqrt(minOf(mm, 2.0) / 2.0).toFloat().coerceAtLeast(0.15f) }
 }
 
-/** The rain line from hourly steps, within the next [RAIN_AHEAD_H] hours; an hour counts by its condition (as its icon). */
+/**
+ * The rain line from hourly steps, within the next [RAIN_AHEAD_H] hours. An hour counts when its condition is
+ * wet (as its icon) and its chance, when given, is at least [FALLS_CHANCE] %: a "snow grains" hour at 5 % is
+ * frozen fog, not snow. The word follows what falls in the first wet hour (snow, sleet, freezing rain below 0°).
+ */
 internal fun hourlyRainText(hours: List<HourForecast>, now: Long, zone: ZoneId, texts: Texts): String? {
     val hour = 3_600_000L
     val ahead = hours.sortedBy { it.time }.filter { it.time + hour > now && it.time < now + RAIN_AHEAD_H * hour }
-    val first = ahead.indexOfFirst { it.condition in WET }
+    val first = ahead.indexOfFirst { it.falls() }
     if (first < 0) return null
     val fmt = DateTimeFormatter.ofPattern("HH:mm", texts.locale)
     fun at(t: Long) = Instant.ofEpochMilli(t).atZone(zone).format(fmt)
     val start = ahead[first]
-    if (start.time > now) return texts.rainFrom(at(start.time))
+    val kind = precipOf(start.condition, start.temperature)
+    if (start.time > now) return texts.rainFrom(kind, at(start.time))
     val rest = hours.sortedBy { it.time }.filter { it.time > start.time }
-    val dry = rest.firstOrNull { it.condition !in WET } ?: return texts.rainHours
-    return texts.rainUntil(at(dry.time))
+    val dry = rest.firstOrNull { !it.falls() } ?: return texts.rainHours(kind)
+    return texts.rainUntil(kind, at(dry.time))
 }
 
 private const val RAIN_AHEAD_H = 6
+private const val FALLS_CHANCE = 20
+
+internal fun HourForecast.falls() = condition in WET && (rainChance ?: 100) >= FALLS_CHANCE
+
+/** Snow and sleet by their condition; any other wet hour at or below 0 °C is freezing rain. */
+internal fun precipOf(condition: String?, temperature: Double?): Precip = when {
+    condition == "snowy" -> Precip.SNOW
+    condition == "snowy-rainy" -> Precip.SLEET
+    temperature != null && temperature <= 0.0 -> Precip.FREEZING
+    else -> Precip.RAIN
+}
 
 /** "resets in 3h 12m" / "resets in 2d 9h"; empty when the reset time is unknown. */
 private fun resetsIn(at: Long, now: Long, texts: Texts): String {

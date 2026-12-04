@@ -36,8 +36,16 @@ class AverageTest {
         assertEquals(123L, m.observedAt)
     }
 
+    @Test fun rainNeedsAMajority() {
+        assertEquals("cloudy", Average.condition(listOf("cloudy", "rainy")))
+        assertEquals("fog", Average.condition(listOf("snowy", "snowy", "fog", "cloudy", "fog")))
+        assertEquals("cloudy", Average.condition(listOf("snowy", "rainy", "cloudy", "cloudy")))
+        assertEquals("rainy", Average.condition(listOf("rainy", "rainy", "cloudy")))
+        assertEquals("snowy", Average.condition(listOf("snowy", "snowy-rainy", "cloudy", "snowy")))
+    }
+
     @Test fun aTieGoesToTheWetterCondition() {
-        assertEquals("rainy", Average.condition(listOf("cloudy", "rainy")))
+        assertEquals("fog", Average.condition(listOf("cloudy", "fog")))
         assertEquals("snowy", Average.condition(listOf("rainy", "snowy", null)))
         assertEquals("sunny", Average.condition(listOf("sunny", "sunny", "rainy")))
         assertEquals(null, Average.condition(listOf(null, "")))

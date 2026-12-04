@@ -76,4 +76,11 @@ class OpenMeteoTest {
         assertNull(r.hours[2].rainChance)
         assertEquals("clear-night", r.hours[5].condition)
     }
+
+    @Test fun wetCodesWithoutAnAmountAreDry() {
+        assertEquals("fog", OpenMeteo.measured(77, 0.0, isDay = false))
+        assertEquals("cloudy", OpenMeteo.measured(51, 0.03, isDay = false))
+        assertEquals("rainy", OpenMeteo.measured(61, 0.4, isDay = true))
+        assertEquals("snowy", OpenMeteo.measured(73, null, isDay = true))
+    }
 }

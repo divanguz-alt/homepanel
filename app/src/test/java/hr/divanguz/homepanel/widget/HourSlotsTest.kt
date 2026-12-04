@@ -55,6 +55,15 @@ class HourSlotsTest {
         assertNull(hourlyRainText(hours, at(8), zone, Texts.EN)) // rain at 16h is past the six-hour look-ahead
     }
 
+    @Test fun rainLineNamesWhatFallsAndSkipsUnlikelyHours() {
+        fun h(hr: Int, t: Double, c: String, chance: Int?) = HourForecast(at(hr), t, chance, c)
+        // Snow grains at 5 %: frozen fog, no line.
+        assertNull(hourlyRainText(listOf(h(21, -1.5, "snowy", 5), h(22, -1.5, "snowy", 5)), at(20) + 1, zone, Texts.EN))
+        assertEquals("Snijeg od 21:00", hourlyRainText(listOf(h(21, -1.0, "snowy", 60)), at(20) + 1, zone, Texts.HR))
+        assertEquals("Ledena kiša od 21:00", hourlyRainText(listOf(h(21, -1.0, "rainy", null)), at(20) + 1, zone, Texts.HR))
+        assertEquals("Susnježica od 21:00", hourlyRainText(listOf(h(21, 1.0, "snowy-rainy", 40)), at(20) + 1, zone, Texts.HR))
+    }
+
     @Test fun outlookNamesPeakRainAndEnd() {
         val slots = hourSlots(hours, at(12) + 1, 3)
         assertEquals("Up to 9° at 15h, rain 16–19h, 4° at 19h", outlook(slots, hours, Texts.EN, zone))

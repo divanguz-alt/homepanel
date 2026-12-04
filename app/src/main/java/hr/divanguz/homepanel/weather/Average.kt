@@ -9,8 +9,8 @@ import kotlin.math.roundToInt
 
 /**
  * Several providers' weather combined into one (Settings → Weather → "Average of the chosen"):
- * temperatures and rain chances are means, conditions are what most providers say (a tie goes to the
- * wetter one). A measured temperature (DHMZ station) is kept as it is rather than averaged with models.
+ * temperatures and rain chances are means, conditions are what most providers say. Rain or snow needs more
+ * than half of the providers saying so; otherwise the most common dry condition (a tie goes to the wetter). A measured temperature (DHMZ station) is kept as it is rather than averaged with models.
  */
 object Average {
     /** [WeatherData.source] of a combined forecast; the widget shows "Avg 4" from [WeatherData.averaged]. */
@@ -22,10 +22,21 @@ object Average {
         "fog", "windy-variant", "windy", "cloudy", "partlycloudy", "sunny", "clear-night",
     )
 
-    /** The most common condition; on a tie the wettest. Null when nobody said anything. */
+    /** Rain, snow, hail, thunder with rain: what a single model often over-calls in fog or a stray shower. */
+    private val FALLING = setOf("lightning-rainy", "hail", "snowy-rainy", "snowy", "pouring", "rainy")
+
+    /**
+     * Wet only when more than half say something falls (then the most common of those); else the most common
+     * of the rest. A tie goes to the wettest. One model's "snow grains" against three dry ones stays dry.
+     * Null when nobody said anything.
+     */
     fun condition(all: List<String?>): String? {
-        val counts = all.filterNotNull().filter { it.isNotBlank() }.groupingBy { it }.eachCount()
-        val top = counts.values.maxOrNull() ?: return null
+        val said = all.filterNotNull().filter { it.isNotBlank() }
+        if (said.isEmpty()) return null
+        val falling = said.filter { it in FALLING }
+        val pool = if (falling.size * 2 > said.size) falling else said.filter { it !in FALLING }
+        val counts = pool.groupingBy { it }.eachCount()
+        val top = counts.values.max()
         return counts.filterValues { it == top }.keys.minBy { c -> WETNESS.indexOf(c).let { if (it < 0) WETNESS.size else it } }
     }
 

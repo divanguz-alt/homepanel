@@ -7,6 +7,12 @@ import java.util.Locale
  * Every word the widget shows, in English and Croatian (Settings → Appearance → Language).
  * [locale] also formats dates and weekdays ("Tue 20 Oct" / "Uto 20 lis").
  */
+/** What falls: decides the word of the rain line. Below 0 °C rain is freezing rain (glaze). */
+enum class Precip { RAIN, SNOW, SLEET, FREEZING }
+
+private val EN_PRECIP = mapOf(Precip.RAIN to "Rain", Precip.SNOW to "Snow", Precip.SLEET to "Sleet", Precip.FREEZING to "Freezing rain")
+private val HR_PRECIP = mapOf(Precip.RAIN to "Kiša", Precip.SNOW to "Snijeg", Precip.SLEET to "Susnježica", Precip.FREEZING to "Ledena kiša")
+
 data class Texts(
     val locale: Locale,
     internal val conditions: Map<String, String>,
@@ -40,9 +46,10 @@ data class Texts(
     val source: (String) -> String,
     /** The source label of an average of n providers: "Avg 4". */
     val average: (Int) -> String,
-    val rainFrom: (String) -> String,
-    val rainUntil: (String) -> String,
-    val rainHours: String,
+    /** "Rain from 14:20" / "Snow from 00:00": the word follows the kind of precipitation. */
+    val rainFrom: (Precip, String) -> String,
+    val rainUntil: (Precip, String) -> String,
+    val rainHours: (Precip) -> String,
     private val warningTypes: Map<String, String>,
     val warning: (type: String, tomorrow: Boolean) -> String,
     val comingUp: String,
@@ -109,9 +116,9 @@ data class Texts(
             tapToSetUp = "Tap to set up",
             source = { "Source: $it" },
             average = { "Avg $it" },
-            rainFrom = { "Rain from $it" },
-            rainUntil = { "Rain until $it" },
-            rainHours = "Rain for the next hours",
+            rainFrom = { k, t -> "${EN_PRECIP.getValue(k)} from $t" },
+            rainUntil = { k, t -> "${EN_PRECIP.getValue(k)} until $t" },
+            rainHours = { k -> "${EN_PRECIP.getValue(k)} for the next hours" },
             warningTypes = emptyMap(),
             warning = { type, tomorrow -> if (tomorrow) "$type tomorrow" else "$type warning" },
             comingUp = "Coming up",
@@ -168,9 +175,9 @@ data class Texts(
             tapToSetUp = "Dodirni za postavljanje",
             source = { "Izvor: $it" },
             average = { "Prosjek $it" },
-            rainFrom = { "Kiša od $it" },
-            rainUntil = { "Kiša do $it" },
-            rainHours = "Kiša idućih sati",
+            rainFrom = { k, t -> "${HR_PRECIP.getValue(k)} od $t" },
+            rainUntil = { k, t -> "${HR_PRECIP.getValue(k)} do $t" },
+            rainHours = { k -> "${HR_PRECIP.getValue(k)} idućih sati" },
             warningTypes = mapOf(
                 "wind" to "vjetar", "fog" to "magla", "thunderstorm" to "grmljavina", "snow ice" to "snijeg i led",
                 "high temperature" to "vrućina", "low temperature" to "hladnoća", "rain" to "kiša",
